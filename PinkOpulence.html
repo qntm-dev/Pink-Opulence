@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, maximum-scale=1.0">
+    <title>Pink Opulence - Happy Birthday</title>
+    <style>
+        /* --- RESET & BASIC SETUP --- */
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: #1a0510; 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            touch-action: none; 
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        #canvas-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+
+        /* --- UI OVERLAY --- */
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 10;
+            pointer-events: none; 
+        }
+
+        .hud-btn {
+            pointer-events: auto;
+            background: rgba(255, 105, 180, 0.2);
+            border: 1px solid rgba(255, 192, 203, 0.5);
+            color: white;
+            border-radius: 50%;
+            backdrop-filter: blur(4px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            user-select: none;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+            box-shadow: 0 0 10px rgba(255, 20, 147, 0.3);
+        }
+
+        .hud-btn:active, .hud-btn.active {
+            background: rgba(255, 20, 147, 0.6);
+            transform: scale(0.95);
+        }
+
+        /* --- CONTROL GROUPS --- */
+        #controls-move {
+            position: absolute;
+            bottom: 30px;
+            left: 30px;
+            width: 140px;
+            height: 140px;
+        }
+        
+        .pad-btn { position: absolute; width: 45px; height: 45px; }
+        .btn-up { top: 0; left: 50%; transform: translateX(-50%); }
+        .btn-down { bottom: 0; left: 50%; transform: translateX(-50%); }
+        .btn-left { top: 50%; left: 0; transform: translateY(-50%); }
+        .btn-right { top: 50%; right: 0; transform: translateY(-50%); }
+
+        #controls-elevation {
+            position: absolute;
+            bottom: 30px;
+            right: 30px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+        .elev-btn { width: 50px; height: 50px; font-size: 14px; border-radius: 50%; }
+
+        #btn-music {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            width: 40px;
+            height: 40px;
+            font-size: 16px;
+            pointer-events: auto;
+            border-radius: 8px;
+        }
+
+        #btn-ai {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            width: auto;
+            height: 40px;
+            padding: 0 15px;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: bold;
+            background: rgba(255, 215, 0, 0.2);
+            border: 1px solid rgba(255, 215, 0, 0.6);
+            color: #ffd700;
+            box-shadow: 0 0 15px rgba(255, 215, 0, 0.2);
+            white-space: nowrap;
+        }
+
+        /* Message Bottle Overlay */
+        #message-bottle-overlay {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 80%;
+            max-width: 400px;
+            background: rgba(43, 10, 26, 0.95);
+            border: 2px solid #ffd700;
+            padding: 30px;
+            border-radius: 20px;
+            color: #ffd700;
+            text-align: center;
+            display: none;
+            z-index: 1000;
+            box-shadow: 0 0 30px rgba(255, 215, 0, 0.4);
+            pointer-events: auto;
+        }
+
+        .loading-pulse { animation: pulse 1.5s infinite; }
+        @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.5; } 100% { opacity: 1; } }
+
+        #intro-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, #2b0a1a 0%, #000000 100%);
+            z-index: 100;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: #ffccd5;
+            text-align: center;
+            pointer-events: auto;
+            transition: opacity 1s ease;
+        }
+        
+        h1 { font-family: 'Brush Script MT', cursive; font-size: 3rem; text-shadow: 0 0 15px #ff007f; margin-bottom: 10px; }
+        p { font-size: 1.1rem; opacity: 0.8; max-width: 80%; line-height: 1.5; }
+        #btn-start {
+            margin-top: 30px;
+            padding: 15px 40px;
+            background: transparent;
+            border: 2px solid #ff007f;
+            color: #ff007f;
+            font-size: 1.2rem;
+            border-radius: 30px;
+            cursor: pointer;
+            box-shadow: 0 0 15px rgba(255, 0, 127, 0.4);
+            transition: all 0.3s;
+            font-weight: bold;
+        }
+        #btn-start:hover { background: #ff007f; color: white; box-shadow: 0 0 30px rgba(255, 0, 127, 0.8); }
+
+    </style>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+
+    <div id="intro-screen">
+        <h1>Pink Opulence</h1>
+        <p>A soft, romantic world for Summii.</p>
+        <p style="font-size: 0.9rem; margin-top: 5px;">Drag to look around 360°.<br>Fly towards the golden hearts to find your notes.</p>
+        <button id="btn-start">Enter Love Space</button>
+    </div>
+
+    <div id="message-bottle-overlay">
+        <h2 style="font-family: 'Brush Script MT', cursive; font-size: 2rem;">A Note for You</h2>
+        <p id="bottle-text">You are the light of my life, the stars in my sky, and the reason my heart beats. Happy Birthday, Summii. I love you forever.</p>
+        <button onclick="document.getElementById('message-bottle-overlay').style.display='none'" style="background: transparent; border: 1px solid #ffd700; color: #ffd700; padding: 10px 20px; border-radius: 10px; cursor: pointer; margin-top: 10px;">Close</button>
+    </div>
+
+    <div id="canvas-container"></div>
+
+    <div id="ui-layer" style="display:none;">
+        <div id="btn-music" class="hud-btn">🎵</div>
+        <button id="btn-ai" class="hud-btn">✨ Magic Wish</button>
+
+        <div id="controls-move">
+            <div class="hud-btn pad-btn btn-up" id="mv-fwd">▲</div>
+            <div class="hud-btn pad-btn btn-down" id="mv-bwd">▼</div>
+            <div class="hud-btn pad-btn btn-left" id="mv-left">◄</div>
+            <div class="hud-btn pad-btn btn-right" id="mv-right">►</div>
+        </div>
+
+        <div id="controls-elevation">
+            <div class="hud-btn elev-btn" id="mv-up">Up</div>
+            <div class="hud-btn elev-btn" id="mv-down">Dn</div>
+        </div>
+    </div>
+
+    <script>
+        // --- CUSTOM IMAGES ---
+        const USER_IMAGES = [
+            'https://i.postimg.cc/mD7z6XqL/IMG-20241223-143004.jpg',
+            'https://i.postimg.cc/kg75B9qW/IMG-20241225-151042.jpg',
+            'https://i.postimg.cc/85zK6vpx/IMG-20241225-151052.jpg',
+            'https://i.postimg.cc/tTsXqXp0/IMG-20241225-151113.jpg',
+            'https://i.postimg.cc/t4G25XF9/IMG-20250101-141617.jpg'
+        ];
+
+        const apiKey = ""; 
+
+        class GeminiBridge {
+            constructor() { this.baseUrl = "https://generativelanguage.googleapis.com/v1beta/models"; }
+            async generateWish() {
+                const prompt = "Write a very short, unique, romantic, poetic phrase (max 6 words) for a birthday wish to Summii. It can be about stars, love, eternity, or beauty. Do not use quotes.";
+                const url = `${this.baseUrl}/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+                try {
+                    const response = await fetch(url, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+                    });
+                    const data = await response.json();
+                    return data.candidates?.[0]?.content?.parts?.[0]?.text || "Happy Birthday Summii";
+                } catch (e) { return "Love you forever Summii"; }
+            }
+            async speak(text) {
+                const url = `${this.baseUrl}/gemini-2.5-flash-preview-tts:generateContent?key=${apiKey}`;
+                const prompt = `Say affectionately: ${text}`;
+                try {
+                    const response = await fetch(url, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            contents: [{ parts: [{ text: prompt }] }],
+                            generationConfig: {
+                                responseModalities: ["AUDIO"],
+                                speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: "Aoede" } } }
+                            }
+                        })
+                    });
+                    const data = await response.json();
+                    const base64Audio = data.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
+                    if (base64Audio) this.playAudio(base64Audio);
+                } catch (e) { console.error(e); }
+            }
+            playAudio(base64String) {
+                const binaryString = window.atob(base64String);
+                const bytes = new Uint8Array(binaryString.length);
+                for (let i = 0; i < binaryString.length; i++) bytes[i] = binaryString.charCodeAt(i);
+                const wavBytes = this.pcmToWav(bytes, 24000);
+                const blob = new Blob([wavBytes], { type: 'audio/wav' });
+                const url = URL.createObjectURL(blob);
+                new Audio(url).play();
+            }
+            pcmToWav(pcmData, sampleRate) {
+                const wavHeader = new ArrayBuffer(44);
+                const view = new DataView(wavHeader);
+                const writeString = (offset, string) => { for (let i = 0; i < string.length; i++) view.setUint8(offset + i, string.charCodeAt(i)); };
+                writeString(0, 'RIFF'); view.setUint32(4, 36 + pcmData.length, true);
+                writeString(8, 'WAVE'); writeString(12, 'fmt ');
+                view.setUint32(16, 16, true); view.setUint16(20, 1, true);
+                view.setUint16(22, 1, true); view.setUint32(24, sampleRate, true);
+                view.setUint32(28, sampleRate * 2, true); view.setUint16(32, 2, true);
+                view.setUint16(34, 16, true); writeString(36, 'data');
+                view.setUint32(40, pcmData.length, true);
+                const wavBuffer = new Uint8Array(wavHeader.byteLength + pcmData.length);
+                wavBuffer.set(new Uint8Array(wavHeader), 0);
+                wavBuffer.set(pcmData, wavHeader.byteLength);
+                return wavBuffer;
+            }
+        }
+
+        const gemini = new GeminiBridge();
+
+        const CONFIG = {
+            textCount: 300,
+            textSpawnRadius: 60,
+            textFallSpeedMin: 0.02,
+            textFallSpeedMax: 0.1,
+            fogColor: 0x1a0510,
+            colors: ['#ffccd5', '#ff66b2', '#ff007f', '#ff00ff']
+        };
+
+        const STRINGS = {
+            love: ["I love you", "Te quiero", "Je t’aime", "Ich liebe dich", "Ti amo", "Eu te amo", "Ik hou van jou", "Rakastan sinua", "Kocham cię"],
+            special: ["Happy Birthday Wifey", "Summii"],
+            ultraSpecial: "Happy Birthday Jaan"
+        };
+
+        class AudioEngine {
+            constructor() { 
+                this.ctx = null; 
+                this.isPlaying = false; 
+                this.beatIndex = 0;
+                // Romantic upbeat melody sequence
+                this.melody = [349.23, 392.00, 440.00, 523.25, 440.00, 392.00, 349.23, 293.66];
+                this.bass = [174.61, 130.81, 146.83, 116.54];
+            }
+            init() {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                this.ctx = new AudioContext();
+                this.masterGain = this.ctx.createGain();
+                this.masterGain.gain.setValueAtTime(0.1, this.ctx.currentTime);
+                this.masterGain.connect(this.ctx.destination);
+                this.isPlaying = true;
+                this.playLoop();
+            }
+            toggle() {
+                if(!this.ctx) return;
+                if(this.ctx.state === 'suspended') { this.ctx.resume(); this.isPlaying = true; } 
+                else { this.ctx.suspend(); this.isPlaying = false; }
+                return this.isPlaying;
+            }
+            playLoop() {
+                if (!this.isPlaying) return;
+                const now = this.ctx.currentTime;
+                const tempo = 0.5; // Upbeat tempo
+                
+                // Play Melody (Bright & Sparkling)
+                if (this.beatIndex % 2 === 0) {
+                    this.createTone(this.melody[Math.floor(this.beatIndex / 2) % this.melody.length], now, 0.6, 0.15, 'triangle');
+                }
+
+                // Play Bass (Warm & Driving)
+                if (this.beatIndex % 4 === 0) {
+                    this.createTone(this.bass[Math.floor(this.beatIndex / 4) % this.bass.length], now, 0.8, 0.2, 'sine');
+                }
+
+                // Play "Excitement" Shimmer
+                if (Math.random() > 0.7) {
+                    this.createTone(880 + Math.random() * 440, now, 0.1, 0.05, 'sine');
+                }
+
+                this.beatIndex++;
+                setTimeout(() => this.playLoop(), tempo * 1000);
+            }
+            createTone(freq, time, duration, volume, type) {
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, time);
+                gain.gain.setValueAtTime(0, time);
+                gain.gain.linearRampToValueAtTime(volume, time + 0.05);
+                gain.gain.exponentialRampToValueAtTime(0.001, time + duration);
+                osc.connect(gain);
+                gain.connect(this.masterGain);
+                osc.start(time);
+                osc.stop(time + duration);
+            }
+        }
+
+        const audio = new AudioEngine();
+
+        function createTextTexture(text, type) {
+            const canvas = document.createElement('canvas');
+            const ctx = canvas.getContext('2d');
+            let fontSize = 42, fontWeight = 'normal', color = CONFIG.colors[Math.floor(Math.random() * CONFIG.colors.length)], glowColor = 'rgba(255,20,147,0.6)', font = "'Segoe UI', sans-serif";
+            if (type === 'special') { fontSize = 56; fontWeight = 'bold'; color = '#ff00ff'; }
+            else if (type === 'ultra') { fontSize = 72; fontWeight = 'bold'; color = '#ffffff'; glowColor = 'rgba(255,0,127,1.0)'; font = "'Brush Script MT', cursive"; }
+            else if (type === 'ai') { fontSize = 58; fontWeight = 'bold'; color = '#FFD700'; glowColor = 'rgba(255, 215, 0, 0.9)'; font = "'Brush Script MT', cursive"; }
+            ctx.font = `${fontWeight} ${fontSize}px ${font}`;
+            const metrics = ctx.measureText(text);
+            canvas.width = Math.ceil(metrics.width) + 80;
+            canvas.height = Math.ceil(fontSize * 2) + 80;
+            ctx.font = `${fontWeight} ${fontSize}px ${font}`;
+            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.shadowColor = glowColor; ctx.shadowBlur = (type === 'ultra' || type === 'ai') ? 30 : 15;
+            ctx.strokeStyle = glowColor; ctx.lineWidth = 2;
+            ctx.strokeText(text, canvas.width / 2, canvas.height / 2);
+            ctx.fillStyle = color; ctx.fillText(text, canvas.width / 2, canvas.height / 2);
+            const texture = new THREE.CanvasTexture(canvas);
+            texture.minFilter = THREE.LinearFilter;
+            return { texture, ratio: canvas.width / canvas.height };
+        }
+
+        function createHeartTexture(color = '#ff66b2', glow = '#ff1493') {
+            const canvas = document.createElement('canvas'); canvas.width = 64; canvas.height = 64;
+            const ctx = canvas.getContext('2d'); 
+            ctx.shadowBlur = 10; ctx.shadowColor = glow; ctx.fillStyle = color;
+            ctx.beginPath(); ctx.moveTo(32, 20); ctx.bezierCurveTo(32, 16, 28, 0, 16, 0); ctx.bezierCurveTo(0, 0, 0, 22, 0, 22); ctx.bezierCurveTo(0, 36, 12, 48, 32, 60); ctx.bezierCurveTo(52, 48, 64, 36, 64, 22); ctx.bezierCurveTo(64, 22, 64, 0, 48, 0); ctx.bezierCurveTo(36, 0, 32, 16, 32, 20); ctx.fill();
+            return new THREE.CanvasTexture(canvas);
+        }
+
+        let scene, camera, renderer;
+        const textSprites = [];
+        const heartGroups = [];
+        const galleryGroups = [];
+        const inputs = { fwd: false, bwd: false, left: false, right: false, up: false, down: false };
+        const euler = new THREE.Euler(0, 0, 0, 'YXZ');
+        let starPoints, bottleHearts = [];
+
+        function init() {
+            const container = document.getElementById('canvas-container');
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(CONFIG.fogColor);
+            scene.fog = new THREE.FogExp2(CONFIG.fogColor, 0.035);
+            camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.1, 200);
+            
+            camera.position.set(0, 5, 10);
+            
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            container.appendChild(renderer.domElement);
+            scene.add(new THREE.AmbientLight(0xffffff, 1.2));
+
+            for (let i = 0; i < CONFIG.textCount; i++) respawnText(null, true);
+
+            const heartGeo = new THREE.BufferGeometry();
+            const heartPos = [];
+            for(let i=0; i<300; i++) heartPos.push((Math.random()-0.5)*120, (Math.random()-0.5)*120, (Math.random()-0.5)*120);
+            heartGeo.setAttribute('position', new THREE.Float32BufferAttribute(heartPos, 3));
+            const hearts = new THREE.Points(heartGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 1.6, map: createHeartTexture(), transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending }));
+            scene.add(hearts);
+            heartGroups.push(hearts);
+
+            const starGeo = new THREE.BufferGeometry();
+            const starPos = [];
+            for(let i=0; i<2000; i++) starPos.push((Math.random()-0.5)*200, (Math.random()-0.5)*200, (Math.random()-0.5)*200);
+            starGeo.setAttribute('position', new THREE.Float32BufferAttribute(starPos, 3));
+            starPoints = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.15, transparent: true }));
+            scene.add(starPoints);
+
+            const loader = new THREE.TextureLoader();
+            loader.setCrossOrigin('anonymous'); 
+
+            USER_IMAGES.forEach((url, i) => {
+                loader.load(url, (tex) => {
+                    const group = new THREE.Group();
+                    const aspect = tex.image.width / tex.image.height || 1.0;
+                    const mesh = new THREE.Mesh(
+                        new THREE.PlaneGeometry(8 * aspect, 8),
+                        new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide, transparent: true, opacity: 0.95 })
+                    );
+                    const frame = new THREE.Mesh(
+                        new THREE.PlaneGeometry(8.3 * aspect, 8.3),
+                        new THREE.MeshBasicMaterial({ color: 0xffd700, side: THREE.DoubleSide, transparent: true, opacity: 0.6 })
+                    );
+                    frame.position.z = -0.05;
+                    group.add(mesh);
+                    group.add(frame);
+                    
+                    const angle = ((i / (USER_IMAGES.length - 1)) - 0.5) * Math.PI * 0.8;
+                    const radius = 35;
+                    group.position.set(Math.sin(angle) * radius, 5 + (Math.random()-0.5)*5, -Math.cos(angle) * radius);
+                    group.lookAt(0, 5, 0);
+                    scene.add(group);
+                    galleryGroups.push(group);
+                });
+            });
+
+            const bottleTex = createHeartTexture('#ffd700', '#ffcc00');
+            const bottleMat = new THREE.SpriteMaterial({ map: bottleTex, transparent: true, blending: THREE.AdditiveBlending });
+            for(let i=0; i<4; i++) {
+                const b = new THREE.Sprite(bottleMat);
+                b.scale.set(5, 5, 1);
+                const angle = (i/4) * Math.PI * 2;
+                b.position.set(Math.cos(angle)*45, 5, Math.sin(angle)*45);
+                scene.add(b);
+                bottleHearts.push(b);
+            }
+
+            window.addEventListener('resize', onWindowResize);
+            setupInputListeners();
+            animate();
+        }
+
+        function respawnText(existingWrapper, initial = false, overrideText = null) {
+            let content, type;
+            if (overrideText) { content = overrideText; type = 'ai'; } 
+            else {
+                const r = Math.random();
+                if (r > 0.95) { content = STRINGS.ultraSpecial; type = 'ultra'; } 
+                else if (r > 0.8) { content = STRINGS.special[Math.floor(Math.random() * STRINGS.special.length)]; type = 'special'; } 
+                else { content = STRINGS.love[Math.floor(Math.random() * STRINGS.love.length)]; type = 'love'; }
+            }
+            const { texture, ratio } = createTextTexture(content, type);
+            const material = new THREE.SpriteMaterial({ map: texture, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+            let mesh, wrapper = existingWrapper;
+            if (!wrapper) { mesh = new THREE.Sprite(material); scene.add(mesh); wrapper = { mesh, speed: 0 }; textSprites.push(wrapper); } 
+            else { mesh = wrapper.mesh; mesh.material.map.dispose(); mesh.material.dispose(); mesh.material = material; }
+            let scaleBase = (type === 'ai') ? 4.5 : (type === 'ultra') ? 3.8 : (type === 'special') ? 2.8 : 1.8;
+            mesh.scale.set(scaleBase * ratio, scaleBase, 1);
+            const radius = CONFIG.textSpawnRadius;
+            mesh.position.set(camera.position.x + (Math.random()-0.5)*radius*2, initial ? camera.position.y + (Math.random()*60-30) : camera.position.y + 40, camera.position.z + (Math.random()-0.5)*radius*2);
+            wrapper.speed = (type === 'ai') ? 0.015 : CONFIG.textFallSpeedMin + Math.random() * (CONFIG.textFallSpeedMax - CONFIG.textFallSpeedMin);
+        }
+
+        function setupInputListeners() {
+            const bindBtn = (id, key) => {
+                const el = document.getElementById(id);
+                const set = (v) => { inputs[key] = v; if(v) el.classList.add('active'); else el.classList.remove('active'); };
+                el.addEventListener('mousedown', (e) => { e.preventDefault(); set(true); });
+                el.addEventListener('touchstart', (e) => { e.preventDefault(); set(true); });
+                const stop = (e) => { e.preventDefault(); set(false); };
+                el.addEventListener('mouseup', stop); el.addEventListener('mouseleave', stop); el.addEventListener('touchend', stop);
+            };
+            bindBtn('mv-fwd', 'fwd'); bindBtn('mv-bwd', 'bwd'); bindBtn('mv-left', 'left'); bindBtn('mv-right', 'right');
+            bindBtn('mv-up', 'up'); bindBtn('mv-down', 'down');
+
+            let isDragging = false, lastX, lastY;
+            const onMove = (x, y) => {
+                if (!isDragging) return;
+                const dx = x - lastX, dy = y - lastY;
+                euler.setFromQuaternion(camera.quaternion);
+                euler.y -= dx * 0.003; euler.x -= dy * 0.003;
+                euler.x = Math.max(-Math.PI/2.1, Math.min(Math.PI/2.1, euler.x));
+                camera.quaternion.setFromEuler(euler);
+                lastX = x; lastY = y;
+            };
+            window.addEventListener('mousedown', (e) => { isDragging = true; lastX = e.clientX; lastY = e.clientY; });
+            window.addEventListener('mousemove', (e) => onMove(e.clientX, e.clientY));
+            window.addEventListener('mouseup', () => isDragging = false);
+            window.addEventListener('touchstart', (e) => { isDragging = true; lastX = e.touches[0].clientX; lastY = e.touches[0].clientY; }, {passive: false});
+            window.addEventListener('touchmove', (e) => onMove(e.touches[0].clientX, e.touches[0].clientY), {passive: false});
+            window.addEventListener('touchend', () => isDragging = false);
+
+            document.getElementById('btn-music').addEventListener('click', (e) => {
+                const playing = audio.toggle(); e.target.innerText = playing ? '🎵' : '🔇';
+            });
+            document.getElementById('btn-ai').addEventListener('click', async (e) => {
+                const btn = e.target; btn.disabled = true; btn.classList.add('loading-pulse'); btn.innerText = "✨ Magic...";
+                const wish = await gemini.generateWish();
+                respawnText(null, false, wish);
+                await gemini.speak(wish);
+                btn.classList.remove('loading-pulse'); btn.innerText = "✨ Magic Wish"; btn.disabled = false;
+            });
+            document.getElementById('btn-start').addEventListener('click', () => {
+                document.getElementById('intro-screen').style.opacity = 0;
+                setTimeout(() => { document.getElementById('intro-screen').style.display = 'none'; }, 1000);
+                document.getElementById('ui-layer').style.display = 'block';
+                audio.init();
+            });
+        }
+
+        function onWindowResize() { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const moveSpeed = 0.22, dir = new THREE.Vector3();
+            camera.getWorldDirection(dir);
+            const side = new THREE.Vector3().crossVectors(camera.up, dir).normalize();
+
+            if(inputs.fwd) camera.position.addScaledVector(dir, moveSpeed);
+            if(inputs.bwd) camera.position.addScaledVector(dir, -moveSpeed);
+            if(inputs.left) camera.position.addScaledVector(side, moveSpeed);
+            if(inputs.right) camera.position.addScaledVector(side, -moveSpeed);
+            if(inputs.up) camera.position.y += moveSpeed;
+            if(inputs.down) camera.position.y -= moveSpeed;
+
+            const resetY = camera.position.y - 40;
+            textSprites.forEach(item => {
+                item.mesh.position.y -= item.speed;
+                if (item.mesh.position.y < resetY || item.mesh.position.distanceTo(camera.position) > 95) respawnText(item);
+                const d = item.mesh.position.distanceTo(camera.position);
+                item.mesh.material.opacity = Math.max(0, Math.min(1, d / 5.0));
+            });
+
+            const time = Date.now() * 0.0005;
+            heartGroups.forEach(p => { p.rotation.y = time * 0.1; });
+            galleryGroups.forEach((g, i) => { 
+                g.position.y += Math.sin(time * 1.5 + i) * 0.01; 
+                g.lookAt(camera.position.x, g.position.y, camera.position.z);
+            });
+            bottleHearts.forEach(h => {
+                h.scale.set(5 + Math.sin(time*5)*0.5, 5 + Math.sin(time*5)*0.5, 1);
+                if (h.position.distanceTo(camera.position) < 8) {
+                    document.getElementById('message-bottle-overlay').style.display = 'block';
+                }
+            });
+
+            renderer.render(scene, camera);
+        }
+
+        init();
+    </script>
+</body>
+</html>
